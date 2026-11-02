@@ -15,6 +15,7 @@ EXTRA_GN_ARGS := \
 	is_clang=true \
 	is_component_build=false \
 	$(RTC_USE_H264) \
+	rtc_use_h265=true \
 	rtc_build_examples=false \
 	rtc_build_json=true \
 	rtc_build_tools=false \

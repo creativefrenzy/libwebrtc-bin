@@ -1,0 +1,26 @@
+# Starmate
+
+This is crow-misia/libwebrtc-bin (see LICENSE), forked so Starmate's Android MediaSoup kit
+(creativefrenzy/starmate-mediasoup-android) can use WebRTC M137 with H.265.
+
+Branch `starmate-h265` starts at upstream tag `137.7151.3.1`, the build the kit used before. It changes:
+
+- `build/android/Makefile`: `rtc_use_h265=true`. Standalone WebRTC sets it from
+  `proprietary_codecs`, which is off, so upstream's package has no H.265 RTP packetizer or
+  depacketizer. The Java side (`HardwareVideoEncoderFactory`, `MediaCodecVideoDecoderFactory`)
+  already lists H.265 on Android 10+.
+- `.github/workflows/build.yml`: Android only. It runs on ubuntu-24.04 with upstream main's action
+  versions and without ccache, checks that every ABI's `libwebrtc.a` has the H.265 objects, and on a tag push
+  publishes `libwebrtc-android.tar.xz` as a release.
+
+## Releases
+
+Tags are `137.7151.3.1-h265.N`. The kit's `core/scripts/get-deps.sh` downloads
+`https://github.com/creativefrenzy/libwebrtc-bin/releases/download/<tag>/libwebrtc-android.tar.xz`.
+
+The kit does not need `RTC_ENABLE_H265`. WebRTC keeps it in its private `common_config`, and the
+only WebRTC header the kit reaches that checks it (`media/base/sdp_video_format_utils.h`, from
+libmediasoupclient's `ortc.cpp`) uses it to hide one function declaration.
+
+Do not sync this fork's `main` or push `m*` branches: upstream's workflow there builds every
+platform.
