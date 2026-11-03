@@ -37,7 +37,20 @@ else
   echo "Getting WEBRTC ...";
   rm -f $DEPOT_TOOLS_DIR/metrics.cfg;
   rm -rf $WEBRTC_DIR/src;
-  fetch --nohooks $FETCH_TARGET;
+  # Starmate: sync straight at the commit. `fetch` first syncs main's HEAD, whose DEPS
+  # names a clang-format commit the googlesource mirror answers with HTTP 400.
+  gclient config --spec 'solutions = [
+  {
+    "name": "src",
+    "url": "https://webrtc.googlesource.com/src.git",
+    "deps_file": "DEPS",
+    "managed": False,
+    "custom_deps": {},
+  },
+]
+target_os = ["android", "unix"]
+';
+  gclient sync --nohooks --with_branch_heads -r src@$WEBRTC_COMMIT;
 fi
 cd $WEBRTC_DIR/src
 git fetch
