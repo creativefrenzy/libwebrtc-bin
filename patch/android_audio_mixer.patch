@@ -1,0 +1,95 @@
+--- a/sdk/android/api/org/webrtc/PeerConnectionFactory.java
++++ b/sdk/android/api/org/webrtc/PeerConnectionFactory.java
+@@ -178,6 +178,7 @@
+     @Nullable private NetworkControllerFactoryFactory networkControllerFactoryFactory;
+     @Nullable private NetworkStatePredictorFactoryFactory networkStatePredictorFactoryFactory;
+     @Nullable private NetEqFactoryFactory neteqFactoryFactory;
++    private long nativeAudioMixer;
+ 
+     private Builder() {}
+ 
+@@ -259,6 +260,15 @@
+       return this;
+     }
+ 
++    /**
++     * Sets a native webrtc::AudioMixer* for the PeerConnectionFactory, or 0 for the default
++     * mixer. The factory takes its own reference; the caller keeps and releases its own.
++     */
++    public Builder setAudioMixer(long nativeAudioMixer) {
++      this.nativeAudioMixer = nativeAudioMixer;
++      return this;
++    }
++
+     public PeerConnectionFactory createPeerConnectionFactory() {
+       checkInitializeHasBeenCalled();
+       if (audioDeviceModule == null) {
+@@ -278,7 +288,8 @@
+           networkStatePredictorFactoryFactory == null
+               ? 0
+               : networkStatePredictorFactoryFactory.createNativeNetworkStatePredictorFactory(),
+-          neteqFactoryFactory == null ? 0 : neteqFactoryFactory.createNativeNetEqFactory());
++          neteqFactoryFactory == null ? 0 : neteqFactoryFactory.createNativeNetEqFactory(),
++          nativeAudioMixer);
+     }
+   }
+ 
+@@ -608,7 +619,7 @@
+       long audioDecoderFactory, VideoEncoderFactory encoderFactory,
+       VideoDecoderFactory decoderFactory, long nativeAudioProcessor,
+       long nativeFecControllerFactory, long nativeNetworkControllerFactory,
+-      long nativeNetworkStatePredictorFactory, long neteqFactory);
++      long nativeNetworkStatePredictorFactory, long neteqFactory, long nativeAudioMixer);
+ 
+   private static native long nativeCreatePeerConnection(long factory,
+       PeerConnection.RTCConfiguration rtcConfig, MediaConstraints constraints, long nativeObserver,
+--- a/sdk/android/src/jni/pc/peer_connection_factory.cc
++++ b/sdk/android/src/jni/pc/peer_connection_factory.cc
+@@ -226,7 +226,7 @@
+ // Following parameters are optional:
+ // `audio_device_module`, `jencoder_factory`, `jdecoder_factory`,
+ // `audio_processor`, `fec_controller_factory`,
+-// `network_state_predictor_factory`, `neteq_factory`.
++// `network_state_predictor_factory`, `neteq_factory`, `audio_mixer`.
+ ScopedJavaLocalRef<jobject> CreatePeerConnectionFactoryForJava(
+     JNIEnv* jni,
+     const jni_zero::JavaParamRef<jobject>& jcontext,
+@@ -242,7 +242,8 @@
+         network_controller_factory,
+     std::unique_ptr<NetworkStatePredictorFactoryInterface>
+         network_state_predictor_factory,
+-    std::unique_ptr<NetEqFactory> neteq_factory) {
++    std::unique_ptr<NetEqFactory> neteq_factory,
++    scoped_refptr<AudioMixer> audio_mixer) {
+   // talk/ assumes pretty widely that the current Thread is ThreadManager'd, but
+   // ThreadManager only WrapCurrentThread()s the thread where it is first
+   // created.  Since the semantics around when auto-wrapping happens in
+@@ -288,6 +289,7 @@
+   dependencies.adm = std::move(audio_device_module);
+   dependencies.audio_encoder_factory = std::move(audio_encoder_factory);
+   dependencies.audio_decoder_factory = std::move(audio_decoder_factory);
++  dependencies.audio_mixer = std::move(audio_mixer);
+   if (audio_processor != nullptr) {
+     dependencies.audio_processing_builder =
+         CustomAudioProcessing(std::move(audio_processor));
+@@ -332,7 +334,8 @@
+     jlong native_fec_controller_factory,
+     jlong native_network_controller_factory,
+     jlong native_network_state_predictor_factory,
+-    jlong native_neteq_factory) {
++    jlong native_neteq_factory,
++    jlong native_audio_mixer) {
+   scoped_refptr<AudioProcessing> audio_processor(
+       reinterpret_cast<AudioProcessing*>(native_audio_processor));
+   return CreatePeerConnectionFactoryForJava(
+@@ -348,7 +351,9 @@
+           native_network_controller_factory),
+       TakeOwnershipOfUniquePtr<NetworkStatePredictorFactoryInterface>(
+           native_network_state_predictor_factory),
+-      TakeOwnershipOfUniquePtr<NetEqFactory>(native_neteq_factory));
++      TakeOwnershipOfUniquePtr<NetEqFactory>(native_neteq_factory),
++      scoped_refptr<AudioMixer>(
++          reinterpret_cast<AudioMixer*>(native_audio_mixer)));
+ }
+ 
+ static void JNI_PeerConnectionFactory_FreeFactory(JNIEnv*, jlong j_p) {

@@ -15,6 +15,12 @@ Branch `starmate-h265` starts at upstream tag `137.7151.3.1`, the build the kit 
 - `scripts/fetch_webrtc.sh`: syncs straight at `WEBRTC_COMMIT` (`gclient config`, then `gclient sync -r`).
   Upstream's `fetch` first syncs WebRTC main's HEAD, whose DEPS names a clang-format commit that
   chromium.googlesource.com answers with HTTP 400; tag `-h265.1` failed there.
+- `patch/android_audio_mixer.patch` (from `-h265.3`), applied by `build/android/Makefile`: two WebRTC
+  files. `PeerConnectionFactory.Builder` gets `setAudioMixer(long)`, and
+  `sdk/android/src/jni/pc/peer_connection_factory.cc` puts that `webrtc::AudioMixer*` into
+  `PeerConnectionFactoryDependencies::audio_mixer`. With 0, the default, WebRTC makes its own mixer
+  as before. The kit's 3D rooms pan voices in a mixer of their own. The workflow checks the setter
+  is in the jar.
 
 ## Releases
 

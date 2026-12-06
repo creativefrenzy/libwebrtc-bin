@@ -49,6 +49,10 @@ jobs:
             echo "$abi:" $objs
             test "$(echo "$objs" | sort -u | grep -c .)" -eq 3
           done
+      - name: Check the audio mixer setter is in the build
+        run: |
+          unzip -p webrtc_build/libwebrtc.jar 'org/webrtc/PeerConnectionFactory$Builder.class' \
+            | grep -ac setAudioMixer
 
   release:
     timeout-minutes: 20
