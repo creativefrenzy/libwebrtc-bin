@@ -1,0 +1,31 @@
+--- a/sdk/android/src/jni/pc/peer_connection_factory.cc
++++ b/sdk/android/src/jni/pc/peer_connection_factory.cc
+@@ -183,8 +183,15 @@
+     field_trial::InitFieldTrialsFromString(nullptr);
+     return;
+   }
+-  field_trials_init_string = std::make_unique<std::string>(
+-      JavaToNativeString(jni, j_trials_init_string));
++  std::string trials = JavaToNativeString(jni, j_trials_init_string);
++  // Starmate: the same trials again change nothing. Another factory's threads
++  // may be reading the installed string; replacing it would free it under them.
++  if (field_trials_init_string != nullptr &&
++      *field_trials_init_string == trials &&
++      field_trial::GetFieldTrialString() == field_trials_init_string->c_str()) {
++    return;
++  }
++  field_trials_init_string = std::make_unique<std::string>(std::move(trials));
+   RTC_LOG(LS_INFO) << "initializeFieldTrials: " << *field_trials_init_string;
+   field_trial::InitFieldTrialsFromString(field_trials_init_string->c_str());
+ }
+@@ -358,8 +365,8 @@
+ 
+ static void JNI_PeerConnectionFactory_FreeFactory(JNIEnv*, jlong j_p) {
+   delete reinterpret_cast<OwnedFactoryAndThreads*>(j_p);
+-  field_trial::InitFieldTrialsFromString(nullptr);
+-  GetStaticObjects().field_trials_init_string = nullptr;
++  // Starmate: the field trials stay for the process. Other factories may still
++  // be alive and reading them.
+ }
+ 
+ static jlong JNI_PeerConnectionFactory_CreateLocalMediaStream(

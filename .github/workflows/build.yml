@@ -53,6 +53,15 @@ jobs:
         run: |
           unzip -p webrtc_build/libwebrtc.jar 'org/webrtc/PeerConnectionFactory$Builder.class' \
             | grep -ac setAudioMixer
+      # The field trials patch: the JNI factory code now reads the installed trials.
+      - name: Check the field trials patch is in the build
+        run: |
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            n=$(find "webrtc_build/static/$abi/obj/sdk/android" -name peer_connection_factory.o \
+              -exec grep -la _ZN6webrtc11field_trial19GetFieldTrialStringEv {} + | wc -l)
+            echo "$abi: $n"
+            test "$n" -ge 1
+          done
 
   release:
     timeout-minutes: 20

@@ -21,6 +21,15 @@ Branch `starmate-h265` starts at upstream tag `137.7151.3.1`, the build the kit 
   `PeerConnectionFactoryDependencies::audio_mixer`. With 0, the default, WebRTC makes its own mixer
   as before. The kit's 3D rooms pan voices in a mixer of their own. The workflow checks the setter
   is in the jar.
+- `patch/android_field_trials.patch` (from `-h265.4`), applied after the mixer patch, in
+  `sdk/android/src/jni/pc/peer_connection_factory.cc`: `initializeFieldTrials` with the same trials as
+  those installed does nothing, and disposing a factory no longer clears the field trials. Before, a second
+  factory's `initialize` freed the trials string under the first factory's threads, and disposing one
+  factory left the others with no trials. The kit runs two factories (the main engine and a 3D room's).
+  The workflow checks each ABI's `peer_connection_factory.o` now reads the installed trials.
+  Still a hazard: a *different* trials string (or null) installed while a factory lives is replaced
+  and the old one freed, as before. The patch is safe only because the kit installs one constant string
+  per process (`VartunoRtcEngine` and `RoomEngine` hold the same `FIELD_TRIALS`).
 
 ## Releases
 
@@ -30,6 +39,7 @@ and checks its SHA-256 against the kit's VERSIONS.
 
 - `137.7151.3.1-h265.2` (2967a77): the first release, SHA-256 `484eae775d2a576941d4ee5a2b9e0580a439784b20354a425f84ca3ca520f1b3`.
   `-h265.1` has none.
+- `137.7151.3.1-h265.3` (31f178a): `setAudioMixer`, SHA-256 `640765ab44a55fa344734ad3393887a49c444383cf9d2bdba9ea3b5307c38d54`.
 
 The kit does not need `RTC_ENABLE_H265`. WebRTC keeps it in its private `common_config`, and the
 only WebRTC header the kit reaches that checks it (`media/base/sdp_video_format_utils.h`, from
